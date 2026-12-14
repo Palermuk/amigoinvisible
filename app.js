@@ -100,10 +100,10 @@
 
   // ---------------------------------------------------------------- sonido
 
-  // Sonido prendido por defecto. Los navegadores no dejan sonar nada hasta el
-  // primer toque, así que la música arranca con el primer toque en la página.
+  // Sonido apagado por defecto: el parlantito de arriba prende la música (en
+  // iPhone el primer toque suelto no alcanza para arrancarla).
   const botonSonido = $("#sonido");
-  let sonidoOn = localStorage.getItem("ai_sonido") !== "0";
+  let sonidoOn = localStorage.getItem("ai_sonido") === "1";
   let ctx = null;
   let salida = null;      // volumen general (se baja a 0 al apagar)
 
