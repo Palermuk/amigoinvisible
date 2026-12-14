@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FBF6EE">
+  <title>Amigo invisible en familia</title>
+  <meta name="description" content="Confirmá que jugás, contá qué te gustaría y abrí tu sobre para saber a quién le regalás.">
+  <meta property="og:title" content="Amigo invisible en familia">
+  <meta property="og:description" content="Confirmá que jugás y abrí tu sobre en Nochebuena.">
+  <meta property="og:image" content="https://palermuk.github.io/amigoinvisible/img/duendes.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23A3262A'/%3E%3Cpath d='M32 18c4 6 10 8 14 14-4 6-10 8-14 14-4-6-10-8-14-14 4-6 10-8 14-14z' fill='%23FBF6EE'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="jazmin" viewBox="0 0 120 120">
+        <path d="M18 104 C40 84 58 70 92 44" stroke="#1F3B2D" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M44 80 c-6-14 2-24 14-26 c-2 12-6 20-14 26z" fill="#6E8F73"/>
+        <path d="M70 60 c10-12 22-12 30-6 c-10 6-18 8-30 6z" fill="#6E8F73"/>
+        <g transform="translate(92 40)">
+          <g fill="#FFFDF8" stroke="#E7DCC8" stroke-width="1.2">
+            <ellipse rx="6" ry="14" transform="rotate(0) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(72) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(144) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(216) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(288) translate(0 -12)"/>
+          </g>
+          <circle r="3.5" fill="#E8C979"/>
+        </g>
+        <g transform="translate(30 92) scale(.6)">
+          <g fill="#FFFDF8" stroke="#E7DCC8" stroke-width="1.6">
+            <ellipse rx="6" ry="14" transform="rotate(20) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(92) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(164) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(236) translate(0 -12)"/>
+            <ellipse rx="6" ry="14" transform="rotate(308) translate(0 -12)"/>
+          </g>
+          <circle r="3.5" fill="#E8C979"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main class="pagina">
+    <header class="portada">
+      <button class="sonido" id="sonido" type="button" aria-pressed="false" aria-label="Sonido apagado">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="ondas" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9l5 6M21 9l-5 6"/></svg>
+      </button>
+      <svg class="jazmin jazmin-izq" aria-hidden="true"><use href="#jazmin"/></svg>
+      <svg class="jazmin jazmin-der" aria-hidden="true"><use href="#jazmin"/></svg>
+      <p class="sobretitulo">Navidad 2026</p>
+      <h1>Amigo invisible<br><em>en familia</em></h1>
+      <figure class="polaroid">
+        <img src="img/duendes.jpg" width="1200" height="900"
+             alt="Los dos sobrinos vestidos de duendes de Navidad, abrazados y sonriendo en el taller de Papá Noel">
+        <figcaption>Los duendes ya están trabajando</figcaption>
+      </figure>
+      <p class="cuenta" id="cuenta" aria-live="off"></p>
+    </header>
+
+    <section id="contenido" class="contenido" aria-live="polite">
+      <p class="cargando">Abriendo el buzón…</p>
+    </section>
+
+    <footer class="pie">Hecho con cariño para la familia · Felices fiestas</footer>
+  </main>
+
+  <div class="aviso" id="aviso" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
