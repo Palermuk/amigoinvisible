@@ -324,8 +324,19 @@
     };
     codigo.addEventListener("keydown", (e) => { if (e.key === "Enter") entrar(); });
 
-    const nombre = el("input", { id: "regNombre", autocomplete: "given-name", placeholder: "María" });
-    const apellido = el("input", { id: "regApellido", autocomplete: "family-name", placeholder: "Quintana" });
+    pintar(
+      el("div", { class: "tarjeta" },
+        el("h2", {}, "Ingresar"),
+        el("label", { for: "codigo" }, "Tu código de 4 números"), codigo,
+        el("button", { class: "primario ancho", type: "button", style: "margin-top:.8rem", onclick: entrar }, "Entrar"),
+        el("hr", { class: "filete" }),
+        el("p", { class: "suave", style: "text-align:center;margin:0 0 .6rem" }, "¿Es tu primera vez?"),
+        el("button", { class: "ancho", type: "button", onclick: pantallaAnotarse }, "Anotarme")));
+  }
+
+  function pantallaAnotarse() {
+    const nombre = el("input", { id: "regNombre", autocomplete: "given-name" });
+    const apellido = el("input", { id: "regApellido", autocomplete: "family-name" });
     const nuevo = campoCodigo("regCodigo");
     nuevo.type = "text";
     const anotarme = async (ev) => {
@@ -349,17 +360,16 @@
 
     pintar(
       el("div", { class: "tarjeta" },
-        el("h2", {}, "¿Primera vez?"),
-        el("p", {}, "Anotate para jugar. Elegí un código de 4 números: con él vas a entrar después a ver a quién le regalás."),
+        el("h2", {}, "Anotate para jugar"),
         el("label", { for: "regNombre" }, "Nombre"), nombre,
         el("label", { for: "regApellido" }, "Apellido"), apellido,
-        el("label", { for: "regCodigo" }, "Tu código de 4 números"), nuevo,
-        el("p", { class: "suave chico" }, "Uno fácil de recordar, que no sea igual al de otro."),
-        el("button", { class: "primario ancho", type: "button", style: "margin-top:.6rem", onclick: anotarme }, "Anotarme")),
-      el("div", { class: "tarjeta" },
-        el("h2", {}, "¿Ya te anotaste?"),
-        el("label", { for: "codigo" }, "Entrá con tu código"), codigo,
-        el("button", { class: "ancho", type: "button", style: "margin-top:.8rem", onclick: entrar }, "Entrar")));
+        el("label", { for: "regCodigo" }, "Elegí tu código de 4 números"), nuevo,
+        el("p", { class: "suave chico" },
+          "Elegí uno que no te vayas a olvidar: va a ser tu código de acceso siempre. " +
+          "Con él vas a entrar a ver a quién le regalás."),
+        el("button", { class: "primario ancho", type: "button", style: "margin-top:.6rem", onclick: anotarme }, "Anotarme"),
+        el("button", { class: "texto-boton ancho", type: "button", onclick: pantallaEntrada }, "Ya me anoté, quiero ingresar")));
+    nombre.focus();
   }
 
   // ---------------------------------------------------------------- organizador
