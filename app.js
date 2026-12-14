@@ -52,8 +52,12 @@
   }
 
   const MENSAJES = {
-    link_invalido: `Este link no es válido. Pedile el tuyo a ${organizador}.`,
-    ya_sorteado: "El sorteo ya se hizo: ya no se puede cambiar quién juega.",
+    link_invalido: "Entrá de nuevo con tu código.",
+    ya_sorteado: "El sorteo ya se hizo: ya no se puede cambiar la lista.",
+    codigo_formato: "El código tiene que ser de 4 números.",
+    codigo_usado: "Ese código no se puede usar: ya lo eligió otra persona. Probá con otro.",
+    codigo_invalido: `Ese código no es de nadie. Revisalo o, si te lo olvidaste, pedile uno nuevo a ${organizador}.`,
+    ya_registrado: "Ya hay alguien anotado con ese nombre. Si sos vos, entrá con tu código.",
     no_autorizado: "Este link de organizador no es válido.",
     pocos: "Hacen falta al menos tres personas confirmadas para sortear.",
     sin_solucion: "Con las exclusiones cargadas no hay forma de que a todos les toque alguien. Sacá alguna exclusión y probá de nuevo.",
@@ -159,13 +163,23 @@
     try {
       yo = await rpc("ai_yo", { p_token: token });
     } catch (e) {
+      if (String(e.message) !== "link_invalido") {
+        return pintar(el("div", { class: "tarjeta" }, el("h2", {}, "Ups"), el("p", {}, explicar(e)),
+          el("button", { class: "ancho", type: "button", onclick: () => modoFamiliar(token) }, "Probar de nuevo")));
+      }
       localStorage.removeItem("ai_token");
-      return pintar(el("div", { class: "tarjeta" }, el("h2", {}, "Ups"), el("p", {}, explicar(e))));
+      return pantallaEntrada();
     }
     localStorage.setItem("ai_token", token);
     ponerFecha(yo.fecha);
     const primerNombre = yo.nombre.split(" ")[0];
-    const saludo = el("p", { class: "saludo" }, `Hola, ${primerNombre}`);
+    const saludo = el("div", {},
+      el("p", { class: "saludo" }, `Hola, ${primerNombre}`),
+      el("p", { style: "text-align:center;margin:0" },
+        el("button", {
+          class: "texto-boton", type: "button",
+          onclick: () => { localStorage.removeItem("ai_token"); pantallaEntrada(); },
+        }, `No soy ${primerNombre}`)));
 
     if (yo.estado === "sorteado") {
       if (!yo.participa) {
@@ -184,7 +198,7 @@
       estado = el("div", { class: "tarjeta" },
         el("span", { class: "estado-pill" }, "Estás adentro"),
         el("h2", { style: "margin-top:.6rem" }, "¡Qué bueno que jugás!"),
-        el("p", {}, `Cuando estén todos, ${organizador} hace el sorteo. Volvé a entrar con este mismo link y vas a encontrar tu sobre acá.`),
+        el("p", {}, `Cuando estén todos, ${organizador} hace el sorteo. Volvé a entrar a esta página con tu código y vas a encontrar tu sobre acá.`),
         confirmados,
         el("button", { class: "texto-boton", type: "button", onclick: () => confirmar(token, false, yo.deseo) },
           "Al final no puedo jugar"));
@@ -288,6 +302,66 @@
     return tarjeta;
   }
 
+  // ---------------------------------------------------------------- entrar o anotarse
+
+  function campoCodigo(id) {
+    return el("input", {
+      id, type: "password", inputmode: "numeric", pattern: "[0-9]*", maxlength: "4",
+      autocomplete: "off", placeholder: "• • • •", class: "codigo",
+    });
+  }
+
+  function pantallaEntrada() {
+    const codigo = campoCodigo("codigo");
+    const entrar = async () => {
+      if (!/^\d{4}$/.test(codigo.value)) return avisar(MENSAJES.codigo_formato);
+      try {
+        const r = await rpc("ai_entrar", { p_codigo: codigo.value });
+        localStorage.setItem("ai_token", r.token);
+        $("#aviso").hidden = true;
+        modoFamiliar(r.token);
+      } catch (e) { avisar(explicar(e)); codigo.select(); }
+    };
+    codigo.addEventListener("keydown", (e) => { if (e.key === "Enter") entrar(); });
+
+    const nombre = el("input", { id: "regNombre", autocomplete: "given-name", placeholder: "María" });
+    const apellido = el("input", { id: "regApellido", autocomplete: "family-name", placeholder: "Quintana" });
+    const nuevo = campoCodigo("regCodigo");
+    nuevo.type = "text";
+    const anotarme = async (ev) => {
+      if (!nombre.value.trim() || !apellido.value.trim()) return avisar("Completá tu nombre y tu apellido.");
+      if (!/^\d{4}$/.test(nuevo.value)) return avisar(MENSAJES.codigo_formato);
+      const b = ev.currentTarget;
+      b.disabled = true;
+      try {
+        const r = await rpc("ai_registrarse", {
+          p_nombre: nombre.value, p_apellido: apellido.value, p_codigo: nuevo.value,
+        });
+        localStorage.setItem("ai_token", r.token);
+        cascabeles(0.6);
+        avisar(`¡Listo! Tu código es ${nuevo.value}. No te lo olvides.`);
+        modoFamiliar(r.token);
+      } catch (e) {
+        avisar(explicar(e));
+        b.disabled = false;
+      }
+    };
+
+    pintar(
+      el("div", { class: "tarjeta" },
+        el("h2", {}, "¿Primera vez?"),
+        el("p", {}, "Anotate para jugar. Elegí un código de 4 números: con él vas a entrar después a ver a quién le regalás."),
+        el("label", { for: "regNombre" }, "Nombre"), nombre,
+        el("label", { for: "regApellido" }, "Apellido"), apellido,
+        el("label", { for: "regCodigo" }, "Tu código de 4 números"), nuevo,
+        el("p", { class: "suave chico" }, "Uno fácil de recordar, que no sea igual al de otro."),
+        el("button", { class: "primario ancho", type: "button", style: "margin-top:.6rem", onclick: anotarme }, "Anotarme")),
+      el("div", { class: "tarjeta" },
+        el("h2", {}, "¿Ya te anotaste?"),
+        el("label", { for: "codigo" }, "Entrá con tu código"), codigo,
+        el("button", { class: "ancho", type: "button", style: "margin-top:.8rem", onclick: entrar }, "Entrar")));
+  }
+
   // ---------------------------------------------------------------- organizador
 
   let adm = null;   // último estado que devolvió el servidor
@@ -314,16 +388,14 @@
     }
   }
 
-  function linkDe(p) { return `${base}?t=${p.token}`; }
-  function waPersona(p) {
-    const texto = `¡Hola ${p.nombre.split(" ")[0]}! Este año hacemos el amigo invisible en familia. ` +
-      `Entrá a este link para confirmar si jugás y contar qué te gustaría:\n${linkDe(p)}\n\n` +
-      `Es solo tuyo, no lo compartas: con este mismo link vas a ver a quién le regalás.`;
+  function waInvitacion() {
+    const texto = "¡Este año hacemos el amigo invisible en familia! Entren a este link, anótense con su nombre " +
+      "y elijan un código de 4 números (no se lo olviden: con ese código van a ver a quién le regalan):\n" + base;
     return `https://wa.me/?text=${encodeURIComponent(texto)}`;
   }
   function waGrupo() {
-    const texto = "¡Ya está hecho el sorteo del amigo invisible! Entren con su link de siempre y toquen el sello del sobre " +
-      "para ver a quién le regalan. Shh, que no se entere nadie.";
+    const texto = "¡Ya está hecho el sorteo del amigo invisible! Entren al link con su código y toquen el sello del sobre " +
+      "para ver a quién le regalan. Shh, que no se entere nadie.\n" + base;
     return `https://wa.me/?text=${encodeURIComponent(texto)}`;
   }
 
@@ -336,7 +408,7 @@
     const porId = Object.fromEntries(personas.map((p) => [p.id, p]));
 
     const resumen = el("div", { class: "contadores" },
-      el("div", { class: "contador" }, el("b", {}, personas.length), el("span", {}, "invitados")),
+      el("div", { class: "contador" }, el("b", {}, personas.length), el("span", {}, "en la lista")),
       el("div", { class: "contador" }, el("b", {}, confirmados), el("span", {}, "juegan")),
       el("div", { class: "contador" }, el("b", {}, vistos), el("span", {}, "abrieron su sobre")));
 
@@ -353,7 +425,7 @@
     const familia = el("div", { class: "tarjeta" },
       el("h2", {}, "La familia"),
       el("p", { class: "suave chico" },
-        "Los del mismo hogar no se tocan entre sí. Mandale a cada uno su link por WhatsApp: es personal."),
+        "Los del mismo hogar no se tocan entre sí. Cuando alguien se anota con un nombre que ya está acá, se queda con ese lugar y su hogar."),
       [...grupos].map(([h, lista]) => el("div", { class: "hogar" },
         el("p", { class: "hogar-nombre" }, h),
         lista.map((p) => filaPersona(token, p, sorteado)))),
@@ -390,10 +462,10 @@
     // El sorteo.
     let bloqueSorteo;
     if (!sorteado) {
-      const pendientes = personas.filter((p) => p.juega == null).length;
+      const pendientes = personas.filter((p) => !p.anotado).length;
       bloqueSorteo = el("div", { class: "tarjeta" },
         el("h2", {}, "El sorteo"),
-        el("p", {}, `Juegan ${confirmados}.` + (pendientes ? ` ${pendientes} todavía no respondieron.` : " Ya respondieron todos.")),
+        el("p", {}, `Juegan ${confirmados}.` + (pendientes ? ` ${pendientes} de la lista todavía no se anotaron.` : " Ya se anotaron todos.")),
         el("p", { class: "suave chico" },
           "Al sortear se cierra la lista. El resultado no se muestra acá: cada uno ve solo el suyo."),
         el("button", {
@@ -435,12 +507,27 @@
         onclick: () => accion(token, "ai_admin_fecha", { p_fecha: new Date(inputFecha.value).toISOString() }, "Fecha guardada"),
       }, "Guardar fecha"));
 
-    pintar(el("p", { class: "saludo" }, "Panel del organizador"), resumen, bloqueSorteo, familia, excl, fecha);
+    const invitacion = sorteado ? null : el("div", { class: "tarjeta" },
+      el("h3", {}, "Link para la familia"),
+      el("p", { class: "suave chico" }, "Es el mismo para todos. Cada uno se anota y elige su código."),
+      el("p", { style: "overflow-wrap:anywhere" }, base),
+      el("div", { class: "fila", style: "margin-top:.6rem" },
+        el("a", { class: "boton wa", href: waInvitacion(), target: "_blank", rel: "noopener" }, "Mandar por WhatsApp"),
+        el("button", {
+          type: "button",
+          onclick: async () => {
+            try { await navigator.clipboard.writeText(base); avisar("Link copiado"); }
+            catch { prompt("Copiá el link:", base); }
+          },
+        }, "Copiar link")));
+
+    pintar(el("p", { class: "saludo" }, "Panel del organizador"), resumen, invitacion, bloqueSorteo, familia, excl, fecha);
   }
 
   function filaPersona(token, p, sorteado) {
     let pill;
-    if (p.juega === true) pill = el("span", { class: "estado-pill" }, p.visto ? "Abrió su sobre" : "Juega");
+    if (!p.anotado) pill = el("span", { class: "estado-pill pend" }, "Falta anotarse");
+    else if (p.juega === true) pill = el("span", { class: "estado-pill" }, p.visto ? "Abrió su sobre" : "Juega");
     else if (p.juega === false) pill = el("span", { class: "estado-pill no" }, "No juega");
     else pill = el("span", { class: "estado-pill pend" }, "Sin responder");
     return el("div", { class: "persona" },
@@ -450,15 +537,7 @@
           p.deseo ? el("span", { class: "suave chico" }, " · escribió su carta") : null),
         pill),
       el("div", { class: "persona-acciones" },
-        el("a", { class: "boton wa", href: waPersona(p), target: "_blank", rel: "noopener" }, "Mandar link"),
         el("button", {
-          type: "button",
-          onclick: async () => {
-            try { await navigator.clipboard.writeText(linkDe(p)); avisar(`Link de ${p.nombre} copiado`); }
-            catch { prompt("Copiá el link:", linkDe(p)); }
-          },
-        }, "Copiar link"),
-        sorteado ? null : el("button", {
           type: "button",
           onclick: () => editarPersona(token, p),
         }, "Editar")));
@@ -468,6 +547,8 @@
     const nombre = el("input", { id: "edNombre", value: p.nombre, autocomplete: "off" });
     const hogar = el("input", { id: "edHogar", value: p.hogar || "", list: "hogares", autocomplete: "off" });
     const hogares = [...new Set(adm.personas.map((x) => x.hogar).filter(Boolean))];
+    const codigo = campoCodigo("edCodigo");
+    codigo.type = "text";
     pintar(el("div", { class: "tarjeta" },
       el("h2", {}, `Editar a ${p.nombre}`),
       el("datalist", { id: "hogares" }, hogares.map((h) => el("option", { value: h }))),
@@ -479,6 +560,19 @@
           onclick: () => accion(token, "ai_admin_guardar_persona", { p_id: p.id, p_nombre: nombre.value, p_hogar: hogar.value }, "Guardado"),
         }, "Guardar"),
         el("button", { type: "button", onclick: () => pintarAdmin(token) }, "Volver")),
+      el("hr", { class: "filete" }),
+      el("h3", {}, "Código"),
+      el("p", { class: "suave chico" }, p.anotado
+        ? "Ya se anotó. Si se olvidó el código, ponele uno nuevo y avisale."
+        : "Todavía no se anotó. Si preferís, le podés poner un código vos y pasárselo."),
+      el("label", { for: "edCodigo" }, "Código nuevo de 4 números"), codigo,
+      el("button", {
+        class: "ancho", type: "button", style: "margin-top:.8rem",
+        onclick: () => {
+          if (!/^\d{4}$/.test(codigo.value)) return avisar(MENSAJES.codigo_formato);
+          accion(token, "ai_admin_codigo", { p_id: p.id, p_codigo: codigo.value }, `Código de ${p.nombre} cambiado`);
+        },
+      }, "Guardar código"),
       el("hr", { class: "filete" }),
       el("button", {
         class: "peligro ancho", type: "button",
@@ -515,6 +609,7 @@
 
   // ---------------------------------------------------------------- arranque
 
+  ponerFecha("2026-12-25T00:00:00-03:00");   // la real llega del servidor al entrar
   const admin = params.get("admin");
   const token = params.get("t") || localStorage.getItem("ai_token");
   if (admin) {
@@ -524,8 +619,6 @@
     if (params.get("t")) history.replaceState(null, "", `${base}?t=${encodeURIComponent(token)}`);
     modoFamiliar(token);
   } else {
-    pintar(el("div", { class: "tarjeta" },
-      el("h2", {}, "Falta tu link"),
-      el("p", {}, `Para entrar necesitás el link personal que te mandó ${organizador} por WhatsApp. Abrilo desde ahí.`)));
+    pantallaEntrada();
   }
 })();

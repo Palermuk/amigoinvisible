@@ -224,3 +224,4 @@ textarea:focus, input:focus, select:focus { border-color: var(--pino); outline: 
 
 .sobre.sin-animacion, .sobre.sin-animacion * { transition: none !important; }
 .sobre:not(.abierto) .carta > * { visibility: hidden; }
+input.codigo { font: 700 1.6rem var(--texto); letter-spacing: .5em; text-align: center; max-width: 12rem; display: block; }
