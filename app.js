@@ -205,12 +205,37 @@
   }
 
   // Primer toque en cualquier lado: arranca la música.
+  // En iPhone, el sonido de la página se calla con el interruptor de silencio.
+  // Pedir sesión de "reproducción" (Safari 16.4+) y, para los más viejos, hacer
+  // sonar un <audio> mudo en el primer toque, que cambia el modo del teléfono.
+  function destrabarIOS() {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+    const muestras = 4410;
+    const buf = new ArrayBuffer(44 + muestras * 2);
+    const v = new DataView(buf);
+    const txt = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    txt(0, "RIFF"); v.setUint32(4, 36 + muestras * 2, true); txt(8, "WAVEfmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); txt(36, "data"); v.setUint32(40, muestras * 2, true);
+    const mudo = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+    mudo.setAttribute("playsinline", "");
+    mudo.loop = true;
+    mudo.volume = 0.01;
+    mudo.play().catch(() => {});
+  }
+
   const arrancar = () => {
     document.removeEventListener("pointerdown", arrancar, true);
+    document.removeEventListener("touchend", arrancar, true);
     document.removeEventListener("keydown", arrancar, true);
+    destrabarIOS();
+    if (!audio()) return;
+    ctx.resume();
     if (sonidoOn) musica();
   };
   document.addEventListener("pointerdown", arrancar, true);
+  document.addEventListener("touchend", arrancar, true);
   document.addEventListener("keydown", arrancar, true);
   document.addEventListener("visibilitychange", () => {
     if (!ctx) return;
