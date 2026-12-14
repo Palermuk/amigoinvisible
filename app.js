@@ -100,8 +100,27 @@
 
   // ---------------------------------------------------------------- sonido
 
+  // Sonido prendido por defecto. Los navegadores no dejan sonar nada hasta el
+  // primer toque, así que la música arranca con el primer toque en la página.
   const botonSonido = $("#sonido");
-  let sonidoOn = localStorage.getItem("ai_sonido") === "1";
+  let sonidoOn = localStorage.getItem("ai_sonido") !== "0";
+  let ctx = null;
+  let salida = null;      // volumen general (se baja a 0 al apagar)
+
+  function audio() {
+    if (ctx) return ctx;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    ctx = new Ctx();
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = "lowpass";
+    filtro.frequency.value = 3200;
+    salida = ctx.createGain();
+    salida.gain.value = sonidoOn ? 1 : 0;
+    salida.connect(filtro).connect(ctx.destination);
+    return ctx;
+  }
+
   function reflejarSonido() {
     botonSonido.setAttribute("aria-pressed", String(sonidoOn));
     botonSonido.setAttribute("aria-label", sonidoOn ? "Sonido prendido" : "Sonido apagado");
@@ -110,34 +129,94 @@
     sonidoOn = !sonidoOn;
     localStorage.setItem("ai_sonido", sonidoOn ? "1" : "0");
     reflejarSonido();
-    if (sonidoOn) cascabeles(0.5);
+    if (!audio()) return;
+    ctx.resume();
+    salida.gain.setTargetAtTime(sonidoOn ? 1 : 0, ctx.currentTime, 0.15);
+    if (sonidoOn) musica();
   });
   reflejarSonido();
 
+  function nota(f, t, dur, vol, armonicos) {
+    for (const [mult, amp] of armonicos) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = f * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(amp * vol, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(salida);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+  }
+
   // Cascabeles sintetizados: unas campanitas cortas, sin archivos.
   function cascabeles(volumen = 1) {
-    if (!sonidoOn) return;
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const notas = [1318.5, 1568, 1975.5, 2637, 1975.5, 2637];
-    notas.forEach((f, i) => {
-      const t = ctx.currentTime + i * 0.09 + Math.random() * 0.02;
-      for (const [mult, amp] of [[1, 0.22], [2.76, 0.08], [5.4, 0.03]]) {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = "sine";
-        o.frequency.value = f * mult;
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(amp * volumen, t + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-        o.connect(g).connect(ctx.destination);
-        o.start(t);
-        o.stop(t + 1);
-      }
+    if (!sonidoOn || !audio()) return;
+    ctx.resume();
+    [1318.5, 1568, 1975.5, 2637, 1975.5, 2637].forEach((f, i) => {
+      nota(f, ctx.currentTime + i * 0.09 + Math.random() * 0.02, 0.9, volumen,
+           [[1, 0.22], [2.76, 0.08], [5.4, 0.03]]);
     });
-    setTimeout(() => ctx.close(), 2000);
   }
+
+  // Música de fondo: "Noche de paz" (Gruber, 1818, dominio público) como cajita
+  // de música, despacio y bajito, en loop. Melodía en corcheas de 6/8.
+  const HZ = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const [C4, D4, E4, F4, G4, A4, B4, C5, D5, E5, F5] = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77];
+  const MELODIA = [
+    [G4, 3], [A4, 1], [G4, 2], [E4, 6], [G4, 3], [A4, 1], [G4, 2], [E4, 6],
+    [D5, 4], [D5, 2], [B4, 6], [C5, 4], [C5, 2], [G4, 6],
+    [A4, 4], [A4, 2], [C5, 3], [B4, 1], [A4, 2], [G4, 3], [A4, 1], [G4, 2], [E4, 6],
+    [A4, 4], [A4, 2], [C5, 3], [B4, 1], [A4, 2], [G4, 3], [A4, 1], [G4, 2], [E4, 6],
+    [D5, 4], [D5, 2], [F5, 3], [D5, 1], [B4, 2], [C5, 6], [E5, 6],
+    [C5, 3], [G4, 1], [E4, 2], [G4, 3], [F4, 1], [D4, 2], [C4, 12],
+  ];
+  // Un acorde por compás (fundamental, quinta, tercera), arpegiado suave.
+  const C = [48, 55, 64], G = [43, 50, 59], F = [41, 48, 57];
+  const ACORDES = [C, C, C, C, G, G, C, C, F, F, C, C, F, F, C, C, G, G, C, C, C, G, C, C];
+  const CORCHEA = 0.3;
+  let sonandoHasta = 0;
+  let proximaVuelta = null;
+
+  function musica() {
+    if (!sonidoOn || !audio()) return;
+    ctx.resume();
+    if (ctx.currentTime < sonandoHasta - 1) {         // ya está sonando (o estaba en pausa)
+      clearTimeout(proximaVuelta);
+      proximaVuelta = setTimeout(musica, 2000);
+      return;
+    }
+    const t0 = Math.max(ctx.currentTime + 0.15, sonandoHasta);
+    let t = t0;
+    for (const [n, d] of MELODIA) {
+      nota(HZ(n), t, Math.min(2.2, d * CORCHEA + 1), 0.09, [[1, 1], [2, 0.18], [3.01, 0.05]]);
+      t += d * CORCHEA;
+    }
+    ACORDES.forEach((acorde, compas) => {
+      const tc = t0 + compas * 6 * CORCHEA;
+      acorde.forEach((n, k) => nota(HZ(n), tc + k * CORCHEA, 2.4, k ? 0.035 : 0.06, [[1, 1], [2, 0.1]]));
+      nota(HZ(acorde[0] + 12), tc + 3 * CORCHEA, 1.6, 0.025, [[1, 1]]);
+    });
+    sonandoHasta = t + 4 * CORCHEA;                  // una pausa corta y vuelve a empezar
+    clearTimeout(proximaVuelta);
+    proximaVuelta = setTimeout(musica, (sonandoHasta - ctx.currentTime - 1.5) * 1000);
+  }
+
+  // Primer toque en cualquier lado: arranca la música.
+  const arrancar = () => {
+    document.removeEventListener("pointerdown", arrancar, true);
+    document.removeEventListener("keydown", arrancar, true);
+    if (sonidoOn) musica();
+  };
+  document.addEventListener("pointerdown", arrancar, true);
+  document.addEventListener("keydown", arrancar, true);
+  document.addEventListener("visibilitychange", () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend();
+    else if (sonidoOn) ctx.resume();
+  });
 
   function confeti() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
